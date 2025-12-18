@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ITACHIIXT</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --background: 222 47% 3%;
+            --foreground: 210 40% 98%;
+            --card: 222 47% 5%;
+            --primary: 239 84% 67%;
+            --muted-foreground: 215 20% 65%;
+            --success: 142 71% 45%;
+            --destructive: 0 84% 60%;
+            --warning: 38 92% 50%;
+            --accent: 199 89% 48%;
+            --glass-bg: rgba(15, 23, 42, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: hsl(222 47% 3%);
+            color: hsl(210 40% 98%);
+            overflow: hidden;
+        }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+        #game-bg {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            border: none;
+            z-index: 0;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 92%;
+            max-width: 500px;
+            z-index: 100;
+            border-radius: 24px;
+            padding: 20px;
+        }
+
+        .stat-box {
+            padding: 8px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid;
+        }
+        .stat-primary { background: hsl(239 84% 67% / 0.1); border-color: hsl(239 84% 67% / 0.2); }
+        .stat-primary .value { color: hsl(var(--primary)); }
+        .stat-success { background: hsl(142 71% 45% / 0.1); border-color: hsl(142 71% 45% / 0.2); }
+        .stat-success .value { color: hsl(var(--success)); }
+        .stat-destructive { background: hsl(0 84% 60% / 0.1); border-color: hsl(0 84% 60% / 0.2); }
+        .stat-destructive .value { color: hsl(var(--destructive)); }
+        .stat-warning { background: hsl(38 92% 50% / 0.1); border-color: hsl(38 92% 50% / 0.2); }
+        .stat-warning .value { color: hsl(var(--warning)); }
+
+        .progress-bar {
+            height: 6px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, hsl(var(--success)), hsl(var(--primary)));
+            border-radius: 999px;
+            transition: width 0.5s ease;
+        }
+
+        .fab {
+            position: fixed;
+            bottom: 24px; right: 24px;
+            width: 56px; height: 56px;
+            border-radius: 18px;
+            background: hsl(var(--primary));
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 15px -3px hsl(239 84% 67% / 0.4);
+            cursor: pointer;
+            z-index: 150;
+            transition: all 0.2s;
+            border: none;
+        }
+        .fab:active { transform: scale(0.9); }
+
+        .history-overlay {
+            position: fixed;
+            inset: 0;
+            background: hsl(var(--card));
+            z-index: 200;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            padding: 24px;
+            overflow-y: auto;
+            transform: translateY(100%);
+        }
+        .history-overlay.active { transform: translateY(0); }
+
+        .history-item {
+            background: hsl(210 40% 98% / 0.05);
+            border: 1px solid hsl(210 40% 98% / 0.05);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .badge {
+            font-size: 10px;
+            font-weight: bold;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        .badge-pending { background: hsl(210 40% 98% / 0.05); color: hsl(var(--muted-foreground)); }
+        .badge-win { background: hsl(142 71% 45% / 0.1); color: hsl(var(--success)); }
+        .badge-loss { background: hsl(0 84% 60% / 0.1); color: hsl(var(--destructive)); }
+        .badge-jackpot { background: hsl(38 92% 50% / 0.1); color: hsl(var(--warning)); }
+
+        .text-warning { color: hsl(var(--warning)); }
+        .text-accent { color: hsl(var(--accent)); }
+        .text-success { color: hsl(var(--success)); }
+        .text-muted { color: hsl(var(--muted-foreground)); }
+    </style>
+</head>
+<body>
+
+    <iframe id="game-bg" src="https://bdgby.com/#/"></iframe>
+
+    <div class="glass-panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 10px; font-weight: bold; letter-spacing: 0.1em; color: hsl(var(--muted-foreground)); text-transform: uppercase;">ㅤYELLOW SHADOW - TECHNOLOGY</span>
+            </div>
+            <div id="period-display" class="font-mono" style="font-size: 12px; color: hsl(var(--primary));">-----</div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px;">
+            <div class="stat-box stat-primary">
+                <div style="font-size: 8px; color: hsl(var(--muted-foreground)); text-transform: uppercase;">TotalYY</div>
+                <div id="stat-total" class="value" style="font-size: 14px; font-weight: bold;">0</div>
+            </div>
+            <div class="stat-box stat-success">
+                <div style="font-size: 8px; color: hsl(var(--muted-foreground)); text-transform: uppercase;">VICKTORY</div>
+                <div id="stat-wins" class="value" style="font-size: 14px; font-weight: bold;">0</div>
+            </div>
+            <div class="stat-box stat-destructive">
+                <div style="font-size: 8px; color: hsl(var(--muted-foreground)); text-transform: uppercase;">DEFEAT</div>
+                <div id="stat-losses" class="value" style="font-size: 14px; font-weight: bold;">0</div>
+            </div>
+            <div class="stat-box stat-warning">
+                <div style="font-size: 8px; color: hsl(var(--muted-foreground)); text-transform: uppercase;">Jackpot</div>
+                <div id="stat-jackpot" class="value" style="font-size: 14px; font-weight: bold;">0</div>
+            </div>
+        </div>
+
+        <div style="background: rgba(0,0,0,0.2); border-radius: 12px; padding: 8px; border: 1px solid hsl(210 40% 98% / 0.05);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <span style="font-size: 9px; color: hsl(var(--muted-foreground)); text-transform: uppercase; font-weight: bold;">Win Rate</span>
+                <span id="win-rate" style="font-size: 11px; font-weight: bold; color: hsl(var(--success));">0%</span>
+            </div>
+            <div class="progress-bar">
+                <div id="win-rate-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+        </div>
+    </div>
+
+    <button class="fab" id="history-toggle">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+    </button>
+
+    <div class="history-overlay" id="history-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+            <div>
+                <h2 style="font-size: 20px; font-weight: bold;">ITACHIIXT - HISTORY</h2>
+                <span style="font-size: 10px; font-weight: bold; letter-spacing: 0.1em; color: hsl(var(--primary)); text-transform: uppercase;">YELLOW SHODOW HOT - ITACHIIXT</span>
+            </div>
+            <button id="close-history" style="padding: 8px; background: none; border: none; color: hsl(var(--muted-foreground)); cursor: pointer;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px;">
+            <div style="background: hsl(239 84% 67% / 0.1); border-radius: 12px; padding: 12px; text-align: center; border: 1px solid hsl(239 84% 67% / 0.2);">
+                <div style="font-size: 10px; color: hsl(var(--muted-foreground)); text-transform: uppercase;">TotalyY</div>
+                <div id="hist-total" style="font-size: 18px; font-weight: bold; color: hsl(var(--primary));">0</div>
+            </div>
+            <div style="background: hsl(142 71% 45% / 0.1); border-radius: 12px; padding: 12px; text-align: center; border: 1px solid hsl(142 71% 45% / 0.2);">
+                <div style="font-size: 10px; color: hsl(var(--muted-foreground)); text-transform: uppercase;">VICKTORY</div>
+                <div id="hist-win" style="font-size: 18px; font-weight: bold; color: hsl(var(--success));">0</div>
+            </div>
+            <div style="background: hsl(0 84% 60% / 0.1); border-radius: 12px; padding: 12px; text-align: center; border: 1px solid hsl(0 84% 60% / 0.2);">
+                <div style="font-size: 10px; color: hsl(var(--muted-foreground)); text-transform: uppercase;">DEFEAT</div>
+                <div id="hist-loss" style="font-size: 18px; font-weight: bold; color: hsl(var(--destructive));">0</div>
+            </div>
+            <div style="background: hsl(38 92% 50% / 0.1); border-radius: 12px; padding: 12px; text-align: center; border: 1px solid hsl(38 92% 50% / 0.2);">
+                <div style="font-size: 10px; color: hsl(var(--muted-foreground)); text-transform: uppercase;">Jackpot</div>
+                <div id="hist-jackpot" style="font-size: 18px; font-weight: bold; color: hsl(var(--warning));">0</div>
+            </div>
+        </div>
+        
+        <div id="history-list"></div>
+    </div>
+
+    <script>
+        const AI_MODELS = [
+            { name: "NeuralNet-1", weight: 0.3 },
+            { name: "PatternAI-2", weight: 0.4 },
+            { name: "QuantumAI-3", weight: 0.3 }
+        ];
+
+        let history = [];
+        let lastProcessedPeriod = null;
+
+        function generateAIPrediction(period) {
+            let seed = 0;
+            for (let i = 0; i < period.length; i++) {
+                seed = (seed << 5) - seed + period.charCodeAt(i);
+                seed = seed & seed;
+            }
+            
+            const modelRand = (seed * 9301 + 49297) % 233280;
+            const normalized = modelRand / 233280;
+            
+            let modelIndex = 0;
+            let cumulativeWeight = 0;
+            for (let i = 0; i < AI_MODELS.length; i++) {
+                cumulativeWeight += AI_MODELS[i].weight;
+                if (normalized < cumulativeWeight) {
+                    modelIndex = i;
+                    break;
+                }
+            }
+            
+            const aiRandom = ((seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+            const predictedNumber = Math.floor(aiRandom * 10);
+            const category = predictedNumber >= 5 ? "BIG" : "SMALL";
+            let confidence = 70 + Math.floor(aiRandom * 25);
+            
+            if (history.length > 5) {
+                const recentWins = history.slice(0, 5).filter(h => h.status === 'win').length;
+                if (recentWins >= 3) confidence = Math.min(95, confidence + 5);
+            }
+            
+            return {
+                number: predictedNumber,
+                category: category,
+                model: AI_MODELS[modelIndex].name,
+                confidence: confidence,
+                isJackpotCandidate: aiRandom > 0.9
+            };
+        }
+
+        async function fetchGameData() {
+            try {
+                const res = await fetch(`https://draw.ar-lottery01.com/WinGo/WinGo_1M/GetHistoryIssuePage.json?ts=${Date.now()}`);
+                const data = await res.json();
+                return data?.data?.list || [];
+            } catch (err) {
+                console.error("Fetch Error:", err);
+                return [];
+            }
+        }
+
+        function updateStats() {
+            const resolved = history.filter(h => h.status !== 'pending');
+            const wins = resolved.filter(h => h.status === 'win').length;
+            const losses = resolved.filter(h => h.status === 'loss').length;
+            const jackpots = resolved.filter(h => h.jackpot).length;
+            const total = resolved.length;
+            const winRate = total > 0 ? Math.round((wins / total) * 100) : 0;
+
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-wins').innerText = wins;
+            document.getElementById('stat-losses').innerText = losses;
+            document.getElementById('stat-jackpot').innerText = jackpots;
+            document.getElementById('win-rate').innerText = winRate + '%';
+            document.getElementById('win-rate-bar').style.width = winRate + '%';
+            
+            document.getElementById('hist-total').innerText = total;
+            document.getElementById('hist-win').innerText = wins;
+            document.getElementById('hist-loss').innerText = losses;
+            document.getElementById('hist-jackpot').innerText = jackpots;
+        }
+
+        async function engineTick() {
+            const data = await fetchGameData();
+            if (data.length === 0) return;
+
+            const latest = data[0];
+            const nextPeriod = (BigInt(latest.issueNumber) + 1n).toString();
+
+            if (lastProcessedPeriod !== nextPeriod) {
+                const pred = generateAIPrediction(nextPeriod);
+                lastProcessedPeriod = nextPeriod;
+                document.getElementById('period-display').innerText = `WINGO - ${nextPeriod.slice(-5)}`;
+
+                history.unshift({
+                    period: nextPeriod,
+                    prediction: pred,
+                    actual: null,
+                    status: 'pending',
+                    jackpot: false,
+                    model: pred.model
+                });
+
+                if (history.length > 100) history.pop();
+            }
+
+            history.forEach(item => {
+                if (item.status === 'pending') {
+                    const match = data.find(d => d.issueNumber === item.period);
+                    if (match) {
+                        const actualNum = parseInt(match.number);
+                        const actualCat = actualNum >= 5 ? "BIG" : "SMALL";
+                        item.actual = { number: actualNum, category: actualCat };
+                        item.status = (item.prediction.category === actualCat) ? 'win' : 'loss';
+                        item.jackpot = (item.prediction.number === actualNum);
+                    }
+                }
+            });
+
+            updateStats();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            container.innerHTML = history.map(item => {
+                let badgeClass = 'badge-pending';
+                let badgeText = 'PENDING';
+                
+                if (item.jackpot) {
+                    badgeClass = 'badge-jackpot';
+                    badgeText = 'JACKPOT';
+                } else if (item.status === 'win') {
+                    badgeClass = 'badge-win';
+                    badgeText = 'VICKTORY';
+                } else if (item.status === 'loss') {
+                    badgeClass = 'badge-loss';
+                    badgeText = 'DEFEAT';
+                }
+                
+                const predCatClass = item.prediction.category === 'BIG' ? 'text-warning' : 'text-accent';
+                const actualCatClass = item.actual?.category === 'BIG' ? 'text-warning' : 'text-accent';
+                const resultNumClass = item.status === 'win' ? 'text-success' : 'text-muted';
+                
+                return `
+                <div class="history-item">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span class="font-mono" style="font-size: 10px; color: hsl(var(--muted-foreground));">NO - ${item.period.slice(-4)}</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-size: 8px; color: hsl(var(--muted-foreground));">${item.model}</span>
+                            <span class="badge ${badgeClass}">${badgeText}</span>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+                        <div>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span class="${predCatClass}" style="font-size: 14px; font-weight: bold;">${item.prediction.category}</span>
+                                <span style="font-size: 14px; font-weight: bold;">${item.prediction.number}</span>
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span class="${actualCatClass}" style="font-size: 14px; font-weight: bold;">${item.actual ? item.actual.category : 'WAITING'}</span>
+                                <span class="${resultNumClass}" style="font-size: 14px; font-weight: bold;">${item.actual ? item.actual.number : ''}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        const historyOverlay = document.getElementById('history-pane');
+        document.getElementById('history-toggle').addEventListener('click', () => {
+            historyOverlay.classList.add('active');
+        });
+        document.getElementById('close-history').addEventListener('click', () => {
+            historyOverlay.classList.remove('active');
+        });
+
+        setInterval(engineTick, 3000);
+        engineTick();
+    </script>
+</body>
+</html>
